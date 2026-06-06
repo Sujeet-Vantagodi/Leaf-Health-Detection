@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LeafScan AI — Medicinal Leaf Disease Detection</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet"/>
+
+<style>
+/* ─── DESIGN TOKENS ────────────────────────── */
+:root {
+  --bg:          #030a06;
+  --surface:     #0c1610;
+  --surface2:    #101d14;
+  --border:      rgba(52,211,103,0.12);
+  --border-hi:   rgba(52,211,103,0.35);
+  --green:       #34d367;
+  --green-dim:   #1f7a3e;
+  --red:         #f05b5b;
+  --amber:       #f5c542;
+  --text:        #e8f5ec;
+  --text-muted:  #6b8c74;
+  --text-dim:    #3a5540;
+  --glow:        0 0 40px rgba(52,211,103,0.15);
+  --glow-hi:     0 0 60px rgba(52,211,103,0.3);
+  --radius:      16px;
+  --mono:        'DM Mono', monospace;
+  --display:     'Syne', sans-serif;
+  --body:        'DM Sans', sans-serif;
+}
+
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  color:var(--text);
+  font-family:var(--body);
+  font-size:15px;
+  line-height:1.6;
+  min-height:100vh;
+  overflow-x:hidden;
+}
+
+/* ─── BACKGROUND GRID ───────────────────────── */
+body::before{
+  content:'';
+  position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(52,211,103,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(52,211,103,0.03) 1px,transparent 1px);
+  background-size:48px 48px;
+  pointer-events:none;z-index:0;
+}
+body::after{
+  content:'';
+  position:fixed;
+  top:-30vh;left:-20vw;
+  width:80vw;height:80vh;
+  background:radial-gradient(ellipse,rgba(52,211,103,0.06) 0%,transparent 70%);
+  pointer-events:none;z-index:0;
+}
+
+/* ─── LAYOUT ────────────────────────────────── */
+.layout{
+  position:relative;z-index:1;
+  max-width:1280px;margin:0 auto;
+  padding:0 24px 80px;
+}
+
+/* ─── HEADER ────────────────────────────────── */
+header{
+  display:flex;align-items:center;justify-content:space-between;
+  padding:28px 0 20px;
+  border-bottom:1px solid var(--border);
+  margin-bottom:48px;
+}
+.logo{
+  display:flex;align-items:center;gap:12px;
+}
+.logo-icon{
+  width:38px;height:38px;
+  background:linear-gradient(135deg,var(--green),#1a9444);
+  border-radius:10px;
+  display:grid;place-items:center;
+  font-size:20px;
+  box-shadow:0 0 20px rgba(52,211,103,0.4);
+}
+.logo-text{
+  font-family:var(--display);
+  font-weight:800;font-size:20px;
+  letter-spacing:-0.5px;
+  color:var(--text);
+}
+.logo-text span{color:var(--green);}
+.badge{
+  font-family:var(--mono);font-size:11px;
+  background:rgba(52,211,103,0.1);
+  border:1px solid var(--border-hi);
+  color:var(--green);
+  padding:4px 12px;border-radius:20px;
+  letter-spacing:1px;
+}
+
+/* ─── HERO ──────────────────────────────────── */
+.hero{
+  text-align:center;
+  padding:0 0 56px;
+}
+.hero-tag{
+  display:inline-flex;align-items:center;gap:8px;
+  font-family:var(--mono);font-size:11px;letter-spacing:2px;
+  color:var(--green);
+  border:1px solid var(--border-hi);
+  padding:6px 16px;border-radius:20px;
+  margin-bottom:24px;
+  background:rgba(52,211,103,0.05);
+}
+.hero-tag::before{
+  content:'';width:6px;height:6px;border-radius:50%;
+  background:var(--green);
+  animation:pulse-dot 2s infinite;
+}
+@keyframes pulse-dot{
+  0%,100%{opacity:1;transform:scale(1)}
+  50%{opacity:0.4;transform:scale(0.7)}
+}
+.hero h1{
+  font-family:var(--display);
+  font-size:clamp(36px,6vw,68px);
+  font-weight:800;
+  line-height:1.05;
+  letter-spacing:-2px;
+  color:var(--text);
+  margin-bottom:20px;
+}
+.hero h1 em{
+  font-style:normal;
+  background:linear-gradient(135deg,var(--green),#8effc2);
+  -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+  background-clip:text;
+}
+.hero-sub{
+  color:var(--text-muted);
+  font-size:16px;
+  max-width:520px;margin:0 auto 40px;
+  font-weight:300;
+}
+
+/* ─── MAIN GRID ──────────────────────────────── */
+.grid{
+  display:grid;
+  grid-template-columns:1fr 1fr;
+  gap:24px;
+  align-items:start;
+}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+
+/* ─── GLASS CARD ────────────────────────────── */
+.card{
+  background:linear-gradient(145deg,var(--surface),var(--surface2));
+  border:1px solid var(--border);
+  border-radius:var(--radius);
+  padding:28px;
+  position:relative;
+  overflow:hidden;
+  transition:border-color .3s,box-shadow .3s;
+}
+.card:hover{
+  border-color:var(--border-hi);
+  box-shadow:var(--glow);
+}
+.card::before{
+  content:'';
+  position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(52,211,103,0.4),transparent);
+}
+.card-header{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:20px;
+}
+.card-title{
+  font-family:var(--display);
+  font-size:13px;font-weight:600;
+  letter-spacing:2px;text-transform:uppercase;
+  color:var(--text-muted);
+}
+.card-icon{font-size:18px;}
+
+/* ─── UPLOAD ZONE ───────────────────────────── */
+.upload-zone{
+  border:2px dashed var(--border-hi);
+  border-radius:12px;
+  padding:40px 20px;
+  text-align:center;
+  cursor:pointer;
+  transition:all .3s;
+  position:relative;
+  background:rgba(52,211,103,0.02);
+}
+.upload-zone:hover,.upload-zone.drag-over{
+  border-color:var(--green);
+  background:rgba(52,211,103,0.06);
+  box-shadow:inset 0 0 30px rgba(52,211,103,0.05);
+}
+.upload-zone input{
+  position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;
+}
+.upload-icon{
+  font-size:40px;margin-bottom:12px;
+  filter:grayscale(0.3);
+}
+.upload-zone h3{
+  font-family:var(--display);font-weight:700;font-size:17px;
+  color:var(--text);margin-bottom:6px;
+}
+.upload-zone p{
+  color:var(--text-muted);font-size:13px;
+}
+.upload-zone p span{color:var(--green);font-weight:500;}
+
+/* ─── PREVIEW ───────────────────────────────── */
+#preview-wrap{
+  display:none;
+  margin-top:16px;
+  border-radius:10px;overflow:hidden;
+  border:1px solid var(--border-hi);
+  position:relative;
+}
+#preview-wrap img{
+  width:100%;max-height:220px;
+  object-fit:cover;display:block;
+}
+.preview-remove{
+  position:absolute;top:8px;right:8px;
+  background:rgba(0,0,0,0.7);
+  border:1px solid var(--border);
+  color:var(--text-muted);
+  width:28px;height:28px;
+  border-radius:6px;
+  cursor:pointer;
+  display:grid;place-items:center;font-size:14px;
+  transition:.2s;
+}
+.preview-remove:hover{color:var(--red);border-color:var(--red);}
+
+/* ─── BUTTONS ───────────────────────────────── */
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  border:none;cursor:pointer;
+  font-family:var(--display);font-weight:700;font-size:14px;
+  letter-spacing:0.5px;
+  border-radius:10px;
+  padding:13px 24px;
+  transition:all .25s;
+  width:100%;margin-top:16px;
+  position:relative;overflow:hidden;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--green),#1a9444);
+  color:#000;
+  box-shadow:0 4px 20px rgba(52,211,103,0.3);
+}
+.btn-primary:hover{
+  transform:translateY(-2px);
+  box-shadow:0 6px 30px rgba(52,211,103,0.45);
+}
+.btn-primary:disabled{
+  opacity:0.45;cursor:not-allowed;transform:none;
+}
+.btn-outline{
+  background:transparent;
+  border:1px solid var(--border-hi);
+  color:var(--green);
+  margin-top:10px;
+}
+.btn-outline:hover{
+  background:rgba(52,211,103,0.07);
+  border-color:var(--green);
+}
+
+/* ─── SPINNER ───────────────────────────────── */
+.spinner{
+  width:16px;height:16px;
+  border:2px solid rgba(0,0,0,0.2);
+  border-top-color:#000;
+  border-radius:50%;
+  animation:spin .7s linear infinite;
+  display:none;
+}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ─── STATUS INDICATOR ──────────────────────── */
+.status-row{
+  display:flex;align-items:center;gap:10px;
+  font-family:var(--mono);font-size:12px;
+  color:var(--text-muted);
+  margin-top:12px;
+  min-height:20px;
+}
+.status-dot{
+  width:8px;height:8px;border-radius:50%;
+  background:var(--text-dim);
+  transition:.3s;
+  flex-shrink:0;
+}
+.status-dot.active{
+  background:var(--green);
+  box-shadow:0 0 8px var(--green);
+  animation:pulse-dot 1.5s infinite;
+}
+.status-dot.error{background:var(--red);}
+
+/* ─── RESULT PANEL ──────────────────────────── */
+#result-panel{
+  display:none;
+  flex-direction:column;gap:20px;
+}
+#result-panel.visible{display:flex;}
+
+/* ─── VERDICT CARD ──────────────────────────── */
+.verdict{
+  display:flex;align-items:center;gap:18px;
+  padding:22px;
+  border-radius:12px;
+  border:1px solid var(--border);
+  background:rgba(0,0,0,0.3);
+  position:relative;overflow:hidden;
+}
+.verdict.healthy{border-color:rgba(52,211,103,0.4);}
+.verdict.unhealthy{border-color:rgba(240,91,91,0.4);}
+.verdict-icon{
+  width:52px;height:52px;border-radius:12px;
+  display:grid;place-items:center;font-size:26px;
+  flex-shrink:0;
+}
+.verdict.healthy .verdict-icon{background:rgba(52,211,103,0.15);}
+.verdict.unhealthy .verdict-icon{background:rgba(240,91,91,0.15);}
+.verdict-label{
+  font-family:var(--display);font-size:24px;font-weight:800;
+  letter-spacing:-0.5px;
+}
+.verdict.healthy .verdict-label{color:var(--green);}
+.verdict.unhealthy .verdict-label{color:var(--red);}
+.verdict-sub{font-size:12px;color:var(--text-muted);font-family:var(--mono);margin-top:3px;}
+
+/* ─── CONFIDENCE BAR ────────────────────────── */
+.conf-section{}
+.conf-row{
+  display:flex;align-items:center;justify-content:space-between;
+  margin-bottom:8px;
+}
+.conf-label{font-size:12px;color:var(--text-muted);font-family:var(--mono);}
+.conf-value{
+  font-family:var(--mono);font-size:22px;font-weight:500;
+  color:var(--green);
+}
+.conf-bar-track{
+  height:8px;border-radius:99px;
+  background:rgba(255,255,255,0.05);
+  overflow:hidden;
+}
+.conf-bar-fill{
+  height:100%;border-radius:99px;
+  background:linear-gradient(90deg,var(--green-dim),var(--green));
+  width:0%;
+  transition:width 1s cubic-bezier(.23,1,.32,1);
+  box-shadow:0 0 10px rgba(52,211,103,0.5);
+}
+.class-scores{
+  display:flex;flex-direction:column;gap:8px;
+  margin-top:14px;
+}
+.score-row{
+  display:flex;align-items:center;gap:10px;
+}
+.score-name{
+  font-size:12px;font-family:var(--mono);
+  color:var(--text-muted);width:120px;flex-shrink:0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.score-mini-track{
+  flex:1;height:5px;border-radius:99px;
+  background:rgba(255,255,255,0.04);overflow:hidden;
+}
+.score-mini-fill{
+  height:100%;border-radius:99px;
+  background:var(--green-dim);
+  width:0%;transition:width 1.2s cubic-bezier(.23,1,.32,1);
+}
+.score-pct{font-size:11px;font-family:var(--mono);color:var(--text-muted);width:36px;text-align:right;}
+
+/* ─── FEATURE GRID ──────────────────────────── */
+.features-grid{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:10px;
+}
+.feat-cell{
+  background:rgba(0,0,0,0.3);
+  border:1px solid var(--border);
+  border-radius:10px;padding:12px;
+  text-align:center;
+  transition:.3s;
+}
+.feat-cell:hover{border-color:var(--border-hi);}
+.feat-val{
+  font-family:var(--mono);font-size:18px;font-weight:500;
+  color:var(--green);
+  display:block;margin-bottom:4px;
+}
+.feat-key{font-size:10px;color:var(--text-muted);letter-spacing:0.5px;text-transform:uppercase;}
+
+/* ─── REASONING PANEL ───────────────────────── */
+.reasoning-panel{
+  border:1px solid var(--border);border-radius:12px;
+  overflow:hidden;
+}
+.reasoning-header{
+  display:flex;align-items:center;gap:10px;
+  padding:14px 18px;
+  background:rgba(52,211,103,0.04);
+  border-bottom:1px solid var(--border);
+  font-family:var(--mono);font-size:11px;letter-spacing:1.5px;
+  color:var(--green);text-transform:uppercase;
+}
+.reasoning-body{
+  padding:18px;
+  display:flex;flex-direction:column;gap:12px;
+  min-height:80px;
+}
+.reasoning-item{
+  display:flex;gap:12px;
+  opacity:0;
+  transform:translateY(8px);
+  transition:opacity .4s,transform .4s;
+}
+.reasoning-item.visible{
+  opacity:1;transform:translateY(0);
+}
+.reasoning-num{
+  font-family:var(--mono);font-size:11px;
+  color:var(--green-dim);
+  flex-shrink:0;
+  margin-top:2px;
+  min-width:22px;
+}
+.reasoning-text{
+  font-size:13.5px;line-height:1.65;
+  color:var(--text);
+}
+.reasoning-text strong{color:var(--green);}
+
+/* ─── TYPING CURSOR ──────────────────────────── */
+.typing-cursor{
+  display:inline-block;
+  width:2px;height:14px;
+  background:var(--green);
+  margin-left:2px;
+  animation:blink .8s step-end infinite;
+  vertical-align:text-bottom;
+}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* ─── WEBCAM PREVIEW ────────────────────────── */
+#cam-preview-wrap{
+  display:none;
+  margin-top:12px;
+  border-radius:10px;overflow:hidden;
+  border:1px solid var(--border-hi);
+}
+#cam-preview-wrap img{
+  width:100%;display:block;max-height:200px;object-fit:cover;
+}
+
+/* ─── SKELETON / LOADING ───────────────────── */
+.skeleton{
+  background:linear-gradient(90deg,var(--surface) 25%,rgba(52,211,103,0.04) 50%,var(--surface) 75%);
+  background-size:200% 100%;
+  animation:shimmer 1.5s infinite;
+  border-radius:6px;
+}
+@keyframes shimmer{0%{background-position:200% 0}100%{background-position:-200% 0}}
+
+/* ─── DIVIDER ────────────────────────────────── */
+.divider{
+  height:1px;background:var(--border);
+  margin:8px 0;
+}
+
+/* ─── TOAST ──────────────────────────────────── */
+#toast{
+  position:fixed;bottom:32px;left:50%;transform:translateX(-50%) translateY(60px);
+  background:var(--surface);
+  border:1px solid var(--border-hi);
+  border-radius:10px;padding:12px 20px;
+  font-family:var(--mono);font-size:12px;color:var(--text);
+  transition:transform .3s;z-index:999;
+  white-space:nowrap;
+}
+#toast.show{transform:translateX(-50%) translateY(0);}
+#toast.err{border-color:rgba(240,91,91,0.5);color:var(--red);}
+
+/* ─── WEBCAM LIVE STREAM ─────────────────────── */
+.cam-viewport{
+  position:relative;
+  width:100%;
+  aspect-ratio:4/3;
+  background:#000;
+  border-radius:12px;
+  overflow:hidden;
+  border:1px solid var(--border);
+}
+#cam-video{
+  width:100%;height:100%;
+  object-fit:cover;
+  display:block;
+}
+.cam-placeholder{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;
+  align-items:center;justify-content:center;
+  color:var(--text-muted);
+  font-size:13px;
+  background:var(--surface);
+}
+.cam-placeholder.hidden{display:none;}
+.scan-overlay{
+  position:absolute;inset:0;
+  pointer-events:none;
+  display:none;
+}
+.scan-overlay.active{display:block;}
+.scan-line{
+  position:absolute;left:0;right:0;
+  height:2px;
+  background:linear-gradient(90deg,transparent 0%,var(--green) 40%,rgba(52,211,103,0.8) 50%,var(--green) 60%,transparent 100%);
+  box-shadow:0 0 12px rgba(52,211,103,0.6);
+  top:0;
+  animation:scanline 2.5s ease-in-out infinite;
+}
+@keyframes scanline{
+  0%{top:5%;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:95%;opacity:0}
+}
+.scan-corners{position:absolute;inset:12px;}
+.corner{position:absolute;width:22px;height:22px;border-color:var(--green);border-style:solid;opacity:0.7;}
+.corner.tl{top:0;left:0;border-width:2px 0 0 2px;}
+.corner.tr{top:0;right:0;border-width:2px 2px 0 0;}
+.corner.bl{bottom:0;left:0;border-width:0 0 2px 2px;}
+.corner.br{bottom:0;right:0;border-width:0 2px 2px 0;}
+.scan-label-overlay{
+  position:absolute;bottom:12px;left:50%;transform:translateX(-50%);
+  background:rgba(0,0,0,0.75);backdrop-filter:blur(8px);
+  border:1px solid var(--border-hi);border-radius:20px;
+  padding:6px 16px;font-family:var(--mono);font-size:12px;
+  color:var(--text);white-space:nowrap;transition:all .4s;letter-spacing:0.5px;
+}
+.scan-label-overlay.healthy{border-color:rgba(52,211,103,0.5);color:var(--green);box-shadow:0 0 16px rgba(52,211,103,0.25);}
+.scan-label-overlay.unhealthy{border-color:rgba(240,91,91,0.5);color:var(--red);box-shadow:0 0 16px rgba(240,91,91,0.2);}
+.live-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:rgba(240,50,50,0.15);border:1px solid rgba(240,50,50,0.4);
+  border-radius:20px;padding:3px 10px;
+  font-family:var(--mono);font-size:10px;color:#ff5555;letter-spacing:1px;
+}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#ff5555;animation:pulse-dot 1s infinite;}
+.interval-row{display:flex;align-items:center;gap:10px;margin-top:12px;}
+.interval-label{font-family:var(--mono);font-size:10px;color:var(--text-muted);letter-spacing:0.5px;white-space:nowrap;}
+.interval-track{flex:1;height:3px;border-radius:99px;background:rgba(255,255,255,0.05);overflow:hidden;}
+.interval-fill{height:100%;border-radius:99px;background:var(--green);width:100%;transition:width linear;}
+.interval-val{font-family:var(--mono);font-size:11px;color:var(--text-muted);min-width:20px;text-align:right;}
+
+/* ─── SCROLLBAR ──────────────────────────────── */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--border-hi);border-radius:3px}
+</style>
+</head>
+<body>
+
+<div class="layout">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">🌿</div>
+      <div class="logo-text">Leaf<span>Scan</span> AI</div>
+    </div>
+    <div class="badge">BETA v2.0</div>
+  </header>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-tag">Computer Vision · Disease Detection</div>
+    <h1>Medicinal Leaf<br/><em>Disease Intelligence</em></h1>
+    <p class="hero-sub">Upload a leaf image or use your webcam. Our AI analyses visual biomarkers and streams evidence-based diagnostic insights in real time.</p>
+  </div>
+
+  <!-- MAIN GRID -->
+  <div class="grid">
+
+    <!-- LEFT: Input Panel -->
+    <div style="display:flex;flex-direction:column;gap:20px;">
+
+      <!-- Upload Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Image Input</span>
+          <span class="card-icon">📸</span>
+        </div>
+
+        <div class="upload-zone" id="drop-zone">
+          <input type="file" id="file-input" accept="image/*"/>
+          <div class="upload-icon">🍃</div>
+          <h3>Drop leaf image here</h3>
+          <p>or <span>browse files</span> · JPG, PNG, WEBP</p>
+        </div>
+
+        <div id="preview-wrap">
+          <img id="preview-img" src="" alt="Preview"/>
+          <div class="preview-remove" id="remove-btn" title="Remove">✕</div>
+        </div>
+
+        <button class="btn btn-primary" id="scan-btn" disabled>
+          <span class="spinner" id="scan-spinner"></span>
+          <span id="scan-label">🔬 Analyse Leaf</span>
+        </button>
+
+        <div class="status-row">
+          <div class="status-dot" id="status-dot"></div>
+          <span id="status-msg">No image selected</span>
+        </div>
+      </div>
+
+      <!-- Webcam Card -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Live Webcam Stream</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <div class="live-badge" id="live-badge" style="display:none;">
+              <span class="live-dot"></span>LIVE
+            </div>
+            <span class="card-icon">🎥</span>
+          </div>
+        </div>
+
+        <!-- Video viewport -->
+        <div class="cam-viewport" id="cam-viewport">
+          <video id="cam-video" autoplay playsinline muted></video>
+          <canvas id="cam-canvas" style="display:none;"></canvas>
+
+          <!-- Scan overlay -->
+          <div class="scan-overlay" id="scan-overlay">
+            <div class="scan-line" id="scan-line"></div>
+            <div class="scan-corners">
+              <div class="corner tl"></div>
+              <div class="corner tr"></div>
+              <div class="corner bl"></div>
+              <div class="corner br"></div>
+            </div>
+            <div class="scan-label-overlay" id="cam-result-overlay">
+              Point camera at a leaf
+            </div>
+          </div>
+
+          <!-- Offline placeholder -->
+          <div class="cam-placeholder" id="cam-placeholder">
+            <div style="font-size:40px;margin-bottom:10px;">📷</div>
+            <p>Camera not started</p>
+          </div>
+        </div>
+
+        <!-- Interval indicator -->
+        <div class="interval-row" id="interval-row" style="display:none;">
+          <span class="interval-label">Next scan in</span>
+          <div class="interval-track">
+            <div class="interval-fill" id="interval-fill"></div>
+          </div>
+          <span class="interval-val" id="interval-val">4s</span>
+        </div>
+
+        <div style="display:flex;gap:10px;margin-top:14px;">
+          <button class="btn btn-primary" id="webcam-start-btn" style="margin-top:0;flex:1;">
+            <span>▶ Start Live Scan</span>
+          </button>
+          <button class="btn btn-outline" id="webcam-stop-btn" style="margin-top:0;flex:1;display:none;">
+            <span>⏹ Stop</span>
+          </button>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- RIGHT: Results Panel -->
+    <div>
+      <div class="card" style="min-height:400px;">
+        <div class="card-header">
+          <span class="card-title">Diagnostic Report</span>
+          <span class="card-icon">🧬</span>
+        </div>
+
+        <!-- Idle state -->
+        <div id="idle-state" style="text-align:center;padding:48px 20px;">
+          <div style="font-size:56px;margin-bottom:16px;opacity:0.3;">🍂</div>
+          <p style="color:var(--text-muted);font-size:14px;">Awaiting leaf sample for analysis</p>
+        </div>
+
+        <!-- Result panel -->
+        <div id="result-panel">
+
+          <!-- Verdict -->
+          <div class="verdict" id="verdict-card">
+            <div class="verdict-icon" id="verdict-icon"></div>
+            <div>
+              <div class="verdict-label" id="verdict-label">—</div>
+              <div class="verdict-sub" id="verdict-sub">—</div>
+            </div>
+          </div>
+
+          <!-- Confidence -->
+          <div class="conf-section">
+            <div class="conf-row">
+              <span class="conf-label">CONFIDENCE SCORE</span>
+              <span class="conf-value" id="conf-value">—</span>
+            </div>
+            <div class="conf-bar-track">
+              <div class="conf-bar-fill" id="conf-bar"></div>
+            </div>
+            <div class="class-scores" id="class-scores"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Visual Features -->
+          <div>
+            <div class="card-title" style="margin-bottom:12px;">Visual Feature Analysis</div>
+            <div class="features-grid" id="features-grid"></div>
+          </div>
+
+          <div class="divider"></div>
+
+          <!-- Reasoning -->
+          <div class="reasoning-panel">
+            <div class="reasoning-header">
+              <span>⚙</span>
+              <span>AI Reasoning Engine</span>
+              <span id="reason-spinner" style="margin-left:auto;font-size:10px;color:var(--text-dim);display:none;">Generating…</span>
+            </div>
+            <div class="reasoning-body" id="reasoning-body">
+              <!-- items injected dynamically -->
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+// ══════════════════════════════════════════════
+//  CONFIG
+// ══════════════════════════════════════════════
+const API          = 'http://127.0.0.1:8000';
+const SCAN_INTERVAL = 4000;   // ms between auto-scans
+const CANVAS_W     = 640;
+const CANVAS_H     = 480;
+
+// ══════════════════════════════════════════════
+//  STATE
+// ══════════════════════════════════════════════
+let selectedFile   = null;
+let camStream      = null;      // MediaStream
+let scanTimer      = null;      // setInterval handle
+let intervalTimer  = null;      // countdown rAF
+let isScanning     = false;     // guard: one scan at a time
+let intervalStart  = 0;
+
+// ══════════════════════════════════════════════
+//  DOM REFS — Upload
+// ══════════════════════════════════════════════
+const dropZone     = document.getElementById('drop-zone');
+const fileInput    = document.getElementById('file-input');
+const previewWrap  = document.getElementById('preview-wrap');
+const previewImg   = document.getElementById('preview-img');
+const removeBtn    = document.getElementById('remove-btn');
+const scanBtn      = document.getElementById('scan-btn');
+const scanSpinner  = document.getElementById('scan-spinner');
+const scanLabel    = document.getElementById('scan-label');
+const statusDot    = document.getElementById('status-dot');
+const statusMsg    = document.getElementById('status-msg');
+
+// ══════════════════════════════════════════════
+//  DOM REFS — Webcam live
+// ══════════════════════════════════════════════
+const camVideo      = document.getElementById('cam-video');
+const camCanvas     = document.getElementById('cam-canvas');
+const camPlaceholder= document.getElementById('cam-placeholder');
+const scanOverlay   = document.getElementById('scan-overlay');
+const camResultOvl  = document.getElementById('cam-result-overlay');
+const liveBadge     = document.getElementById('live-badge');
+const intervalRow   = document.getElementById('interval-row');
+const intervalFill  = document.getElementById('interval-fill');
+const intervalVal   = document.getElementById('interval-val');
+const startBtn      = document.getElementById('webcam-start-btn');
+const stopBtn       = document.getElementById('webcam-stop-btn');
+
+// ══════════════════════════════════════════════
+//  DOM REFS — Results
+// ══════════════════════════════════════════════
+const idleState    = document.getElementById('idle-state');
+const resultPanel  = document.getElementById('result-panel');
+const verdictCard  = document.getElementById('verdict-card');
+const verdictIcon  = document.getElementById('verdict-icon');
+const verdictLabel = document.getElementById('verdict-label');
+const verdictSub   = document.getElementById('verdict-sub');
+const confValue    = document.getElementById('conf-value');
+const confBar      = document.getElementById('conf-bar');
+const classScores  = document.getElementById('class-scores');
+const featGrid     = document.getElementById('features-grid');
+const reasonBody   = document.getElementById('reasoning-body');
+const reasonSpinner= document.getElementById('reason-spinner');
+
+// ══════════════════════════════════════════════
+//  FILE UPLOAD
+// ══════════════════════════════════════════════
+fileInput.addEventListener('change', e => setFile(e.target.files[0]));
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => {
+  e.preventDefault(); dropZone.classList.remove('drag-over');
+  const f = e.dataTransfer.files[0];
+  if (f && f.type.startsWith('image/')) setFile(f);
+  else toast('Please drop a valid image file', true);
+});
+removeBtn.addEventListener('click', clearFile);
+
+function setFile(f) {
+  selectedFile = f;
+  previewImg.src = URL.createObjectURL(f);
+  previewWrap.style.display = 'block';
+  scanBtn.disabled = false;
+  setStatus('active', `Ready · ${(f.size/1024).toFixed(0)} KB`);
+}
+function clearFile() {
+  selectedFile = null; fileInput.value = '';
+  previewWrap.style.display = 'none'; previewImg.src = '';
+  scanBtn.disabled = true;
+  setStatus('', 'No image selected');
+}
+function setStatus(state, msg) {
+  statusDot.className = 'status-dot' + (state ? ' '+state : '');
+  statusMsg.textContent = msg;
+}
+
+// Upload scan
+scanBtn.addEventListener('click', async () => {
+  if (!selectedFile) return;
+  scanBtn.disabled = true;
+  scanSpinner.style.display = 'block';
+  scanLabel.textContent = 'Analysing…';
+  setStatus('active', 'Scanning image…');
+  const fd = new FormData();
+  fd.append('file', selectedFile);
+  await runStream(`${API}/scan`, { method:'POST', body:fd });
+  scanBtn.disabled = false;
+  scanSpinner.style.display = 'none';
+  scanLabel.textContent = '🔬 Analyse Leaf';
+  setStatus('', 'Done');
+});
+
+// ══════════════════════════════════════════════
+//  WEBCAM — LIVE STREAM
+// ══════════════════════════════════════════════
+startBtn.addEventListener('click', startLiveStream);
+stopBtn.addEventListener('click', stopLiveStream);
+
+async function startLiveStream() {
+  try {
+    camStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: CANVAS_W }, height: { ideal: CANVAS_H }, facingMode: 'environment' },
+      audio: false
+    });
+  } catch(e) {
+    toast('Camera access denied or unavailable', true);
+    return;
+  }
+
+  camVideo.srcObject = camStream;
+  camCanvas.width  = CANVAS_W;
+  camCanvas.height = CANVAS_H;
+
+  // Show video, hide placeholder
+  camPlaceholder.classList.add('hidden');
+  scanOverlay.classList.add('active');
+  liveBadge.style.display  = 'inline-flex';
+  intervalRow.style.display = 'flex';
+  startBtn.style.display   = 'none';
+  stopBtn.style.display    = 'inline-flex';
+
+  // Kick off first scan immediately, then loop
+  triggerFrameScan();
+  scanTimer = setInterval(triggerFrameScan, SCAN_INTERVAL);
+  startCountdown();
+}
+
+function stopLiveStream() {
+  clearInterval(scanTimer); scanTimer = null;
+  cancelAnimationFrame(intervalTimer); intervalTimer = null;
+
+  if (camStream) { camStream.getTracks().forEach(t => t.stop()); camStream = null; }
+  camVideo.srcObject = null;
+
+  camPlaceholder.classList.remove('hidden');
+  scanOverlay.classList.remove('active');
+  liveBadge.style.display   = 'none';
+  intervalRow.style.display = 'none';
+  startBtn.style.display    = 'inline-flex';
+  stopBtn.style.display     = 'none';
+
+  camResultOvl.textContent  = 'Point camera at a leaf';
+  camResultOvl.className    = 'scan-label-overlay';
+  setStatus('', 'Webcam stopped');
+}
+
+// ── Countdown progress bar ──────────────────
+function startCountdown() {
+  intervalStart = performance.now();
+  cancelAnimationFrame(intervalTimer);
+
+  function tick(now) {
+    const elapsed = now - intervalStart;
+    const remaining = Math.max(0, SCAN_INTERVAL - elapsed);
+    const pct = (remaining / SCAN_INTERVAL) * 100;
+    intervalFill.style.transition = 'none';
+    intervalFill.style.width = pct + '%';
+    intervalVal.textContent = (remaining / 1000).toFixed(1) + 's';
+    if (remaining > 0 && camStream) {
+      intervalTimer = requestAnimationFrame(tick);
+    } else {
+      intervalFill.style.width = '0%';
+    }
+  }
+  intervalTimer = requestAnimationFrame(tick);
+}
+
+// ── Capture frame → blob → send to backend ──
+async function triggerFrameScan() {
+  if (isScanning || !camStream) return;
+  if (camVideo.readyState < 2) return;   // video not ready yet
+
+  isScanning = true;
+  startCountdown();   // reset countdown visually
+
+  // Draw current video frame to hidden canvas
+  const ctx = camCanvas.getContext('2d');
+  ctx.drawImage(camVideo, 0, 0, CANVAS_W, CANVAS_H);
+
+  // Convert canvas to JPEG blob
+  camCanvas.toBlob(async (blob) => {
+    if (!blob) { isScanning = false; return; }
+    const fd = new FormData();
+    fd.append('file', blob, 'frame.jpg');
+
+    // Update overlay to "scanning" state
+    camResultOvl.textContent = '⟳ Scanning…';
+    camResultOvl.className   = 'scan-label-overlay';
+
+    await runStream(`${API}/scan`, { method:'POST', body:fd }, true);
+    isScanning = false;
+  }, 'image/jpeg', 0.85);
+}
+
+// ══════════════════════════════════════════════
+//  STREAMING ENGINE
+// ══════════════════════════════════════════════
+async function runStream(url, opts, isLive = false) {
+  // Reset results panel
+  idleState.style.display = 'none';
+  resultPanel.classList.add('visible');
+
+  if (!isLive) {
+    // Full reset for manual uploads
+    reasonBody.innerHTML = '';
+    featGrid.innerHTML = '';
+    classScores.innerHTML = '';
+    confBar.style.width = '0%';
+    confValue.textContent = '—';
+    verdictLabel.textContent = '—';
+    verdictSub.textContent = '—';
+  }
+  reasonSpinner.style.display = 'inline';
+
+  try {
+    const res = await fetch(url, opts);
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ detail:'Network error' }));
+      toast(err.detail || 'Analysis failed', true);
+      reasonSpinner.style.display = 'none';
+      return;
+    }
+
+    const reader  = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buf = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buf += decoder.decode(value, { stream:true });
+      const lines = buf.split('\n');
+      buf = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue;
+        const raw = line.slice(5).trim();
+        if (!raw) continue;
+        try { handleEvent(JSON.parse(raw), isLive); } catch {}
+      }
+    }
+  } catch (e) {
+    toast('Connection error — is the backend running?', true);
+    reasonSpinner.style.display = 'none';
+  }
+}
+
+function handleEvent(ev, isLive) {
+  if (ev.type === 'prediction') {
+    renderPrediction(ev, isLive);
+  } else if (ev.type === 'reasoning') {
+    if (isLive) replaceOrAppendReasoning(ev.index, ev.text);
+    else        appendReasoning(ev.index, ev.text);
+  } else if (ev.type === 'done') {
+    reasonSpinner.style.display = 'none';
+    if (!isLive) setStatus('', 'Analysis complete');
+  }
+}
+
+// ══════════════════════════════════════════════
+//  RENDER PREDICTION
+// ══════════════════════════════════════════════
+function renderPrediction(ev, isLive) {
+  const isHealthy = ev.label.toLowerCase().includes('healthy');
+
+  // Live overlay badge
+  if (isLive) {
+    camResultOvl.textContent = (isHealthy ? '✅ ' : '⚠️ ') + ev.label +
+      '  ·  ' + Math.round(ev.confidence * 100) + '%';
+    camResultOvl.className = 'scan-label-overlay ' + (isHealthy ? 'healthy' : 'unhealthy');
+  }
+
+  // Verdict card
+  verdictCard.className = 'verdict ' + (isHealthy ? 'healthy' : 'unhealthy');
+  verdictIcon.textContent  = isHealthy ? '✅' : '⚠️';
+  verdictLabel.textContent = ev.label;
+  verdictSub.textContent   = `CLASSIFICATION · ${new Date().toLocaleTimeString()}`;
+
+  // Confidence bar
+  const pct = Math.round(ev.confidence * 100);
+  confValue.textContent = pct + '%';
+  confBar.style.width = '0%';
+  setTimeout(() => { confBar.style.width = pct + '%'; }, 50);
+
+  // Per-class scores
+  classScores.innerHTML = '';
+  for (const [name, score] of Object.entries(ev.all_scores)) {
+    const p = Math.round(score * 100);
+    classScores.insertAdjacentHTML('beforeend', `
+      <div class="score-row">
+        <span class="score-name">${name}</span>
+        <div class="score-mini-track">
+          <div class="score-mini-fill" style="width:0%" data-target="${p}"></div>
+        </div>
+        <span class="score-pct">${p}%</span>
+      </div>`);
+  }
+  setTimeout(() => {
+    document.querySelectorAll('.score-mini-fill').forEach(el => {
+      el.style.width = el.dataset.target + '%';
+    });
+  }, 100);
+
+  // Features
+  if (ev.features) renderFeatures(ev.features);
+
+  // Clear reasoning for live mode (fresh each scan)
+  if (isLive) reasonBody.innerHTML = '';
+}
+
+// ══════════════════════════════════════════════
+//  FEATURES GRID
+// ══════════════════════════════════════════════
+const FEAT_LABELS = {
+  green_ratio:'Green Cover', yellow_ratio:'Yellowing',
+  brown_ratio:'Necrosis',    spot_count:'Spot Count',
+  edge_density:'Texture',    hue_std:'Colour Variance',
+};
+function renderFeatures(f) {
+  featGrid.innerHTML = '';
+  const entries = [
+    ['green_ratio',  pct(f.green_ratio)],
+    ['yellow_ratio', pct(f.yellow_ratio)],
+    ['brown_ratio',  pct(f.brown_ratio)],
+    ['spot_count',   f.spot_count.toString()],
+    ['edge_density', pct(f.edge_density)],
+    ['hue_std',      f.hue_std.toFixed(1)],
+  ];
+  for (const [k, v] of entries) {
+    featGrid.insertAdjacentHTML('beforeend', `
+      <div class="feat-cell">
+        <span class="feat-val">${v}</span>
+        <span class="feat-key">${FEAT_LABELS[k] || k}</span>
+      </div>`);
+  }
+}
+function pct(v) { return (v * 100).toFixed(1) + '%'; }
+
+// ══════════════════════════════════════════════
+//  REASONING
+// ══════════════════════════════════════════════
+function highlight(text) {
+  return text.replace(
+    /(\d+\.?\d*%|\d+\.?\d*\s*(leaf|area|regions?|cluster|spot|zone)|\bΔ[\d.]+|\bσ=[\d.]+)/gi,
+    m => `<strong>${m}</strong>`
+  );
+}
+
+function appendReasoning(idx, text) {
+  const item = document.createElement('div');
+  item.className = 'reasoning-item';
+  item.innerHTML = `
+    <span class="reasoning-num">0${idx+1}</span>
+    <span class="reasoning-text">${highlight(text)}</span>`;
+  reasonBody.appendChild(item);
+  requestAnimationFrame(() => requestAnimationFrame(() => item.classList.add('visible')));
+  item.scrollIntoView({ behavior:'smooth', block:'nearest' });
+}
+
+// For live mode: update in place if item already exists, else append
+function replaceOrAppendReasoning(idx, text) {
+  const existing = reasonBody.children[idx];
+  if (existing) {
+    existing.querySelector('.reasoning-text').innerHTML = highlight(text);
+    existing.classList.remove('visible');
+    requestAnimationFrame(() => requestAnimationFrame(() => existing.classList.add('visible')));
+  } else {
+    appendReasoning(idx, text);
+  }
+}
+
+// ══════════════════════════════════════════════
+//  TOAST
+// ══════════════════════════════════════════════
+let toastTimeout;
+function toast(msg, isErr = false) {
+  const el = document.getElementById('toast');
+  el.textContent = (isErr ? '⚠ ' : '✓ ') + msg;
+  el.className = 'show' + (isErr ? ' err' : '');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => el.className = '', 3500);
+}
+</script>
+</body>
+</html>
